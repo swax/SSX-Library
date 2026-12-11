@@ -6,7 +6,6 @@ using SSX_Library.Internal;
 using SSX_Library.Internal.Utilities;
 using SSX_Library.Internal.Utilities.StreamExtensions;
 using System.Drawing;
-using System.Text;
 
 
 namespace SSX_Library.EATextureLibrary
@@ -83,19 +82,15 @@ namespace SSX_Library.EATextureLibrary
                             TempImage.Size = (int)(stream.Length - TempImage.Offset);
                         }
 
-                        int NewSize = (int)ByteUtil.FindPosition(stream, Encoding.ASCII.GetBytes("Buy ERTS"), TempImage.Offset, TempImage.Size);
-
-                        if (NewSize != -1)
-                        {
-                            TempImage.Size = NewSize;
-                        }
-
                         ShapeImages[i] = TempImage;
                     }
 
                     stream.Position = SavePos;
 
-                    EndingString = StreamUtil.ReadString(stream, 8);
+                    // Some banks start the first image immediately after the directory.
+                    EndingString = ShapeImages.Count > 0 && SavePos + 8 <= ShapeImages[0].Offset
+                        ? StreamUtil.ReadString(stream, 8)
+                        : string.Empty;
 
                     LoadImages(stream);
                 }
@@ -140,7 +135,7 @@ namespace SSX_Library.EATextureLibrary
 
                     string TestEnd = StreamUtil.ReadString(stream, 8);
                     stream.Position -= 8;
-                    if(TestEnd == EndingString)
+                    if (TestEnd is "Buy ERTS" or "EASports" || TestEnd == EndingString)
                     {
                         break;
                     }

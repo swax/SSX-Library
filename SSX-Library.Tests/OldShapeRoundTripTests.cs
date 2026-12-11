@@ -76,6 +76,30 @@ public sealed class OldShapeRoundTripTests
         });
     }
 
+    [Fact]
+    public void Ps2BankCanStartTheFirstPageImmediatelyAfterTheDirectory()
+    {
+        var pixel = new Rgba32(36, 64, 96, 255);
+        using var image = new Image<Rgba32>(16, 16, pixel);
+        WithRoundTrip(image, OldShapeHandler.MatrixType.EightBit, alphaFix: true, (_, bytes) =>
+        {
+            const int directoryEnd = 24;
+            byte[] packed = [.. bytes[..directoryEnd], .. bytes[BitConverter.ToInt32(bytes, 20)..]];
+            BitConverter.GetBytes(packed.Length).CopyTo(packed, 4);
+            BitConverter.GetBytes(directoryEnd).CopyTo(packed, 20);
+            string path = Path.Combine(Path.GetTempPath(), $"ssx-texture-{Guid.NewGuid():N}.ssh");
+            try
+            {
+                File.WriteAllBytes(path, packed);
+                var bank = new OldShapeHandler();
+                bank.LoadShape(path);
+                using var decoded = Assert.Single(bank.ShapeImages).Image;
+                Assert.Equal(pixel, decoded[0, 0]);
+            }
+            finally { File.Delete(path); }
+        });
+    }
+
     private static void WithRoundTrip(Image<Rgba32> image, OldShapeHandler.MatrixType matrixType,
         bool alphaFix, Action<OldShapeHandler, byte[]> verify)
     {
